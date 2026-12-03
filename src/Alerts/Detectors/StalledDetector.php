@@ -9,6 +9,7 @@ use SanderMuller\QueueInsights\Alerts\Issue;
 use SanderMuller\QueueInsights\Enums\AlertSeverity;
 use SanderMuller\QueueInsights\Support\Config;
 use SanderMuller\QueueInsights\Support\KeyPrefix;
+use SanderMuller\QueueInsights\Support\ZsetHead;
 
 /**
  * Fires when no recent worker pickups have happened (`wait:{c}:{q}` zset)
@@ -16,6 +17,14 @@ use SanderMuller\QueueInsights\Support\KeyPrefix;
  * completions zset (none exists per-queue) — `wait:{c}:{q}` is populated by
  * RecordJobProcessing on every successful pickup, so absence of recent
  * entries means workers aren't picking jobs up.
+ *
+ * With pending tracking on, it also needs the oldest runnable pending job
+ * (`pending-zset:{c}:{q}` head) to have waited `idle_seconds`. Without that
+ * gate a burst pushed onto a queue that had been idle longer than
+ * `idle_seconds` fired on the first snapshot before a worker picked it up:
+ * the "no pickups" window was the idle period before the jobs existed.
+ * With no pending head (tracking off, or jobs pushed by a producer that
+ * doesn't run the listener) the rule keeps the depth + pickups check alone.
  */
 final class StalledDetector
 {
@@ -42,15 +51,27 @@ final class StalledDetector
             '+inf',
         ]);
 
-        return $this->evaluate($connection, $canonicalQueue, $depthRaw, $recent, $now);
+        $pendingHead = null;
+        if ($this->usesPendingAge()) {
+            $pendingHead = ZsetHead::firstMemberScore($redis->command('zrangebyscore', [
+                KeyPrefix::make("pending-zset:{$connection}:{$canonicalQueue}"),
+                (string) ($now - $this->pendingRetentionSeconds()),
+                (string) $now,
+                ['LIMIT' => [0, 1], 'WITHSCORES' => true],
+            ]));
+        }
+
+        return $this->evaluate($connection, $canonicalQueue, $depthRaw, $recent, $now, $pendingHead);
     }
 
     /**
      * Build the Issue from preloaded `live:depth` GET + `wait` ZCOUNT
      * results. Callers MUST gate on `ruleEnabled()` before pipelining the
      * reads so disabled queues don't enqueue them.
+     *
+     * @param  array{0: string, 1: float|int}|null  $pendingHead  oldest runnable `pending-zset` member as [uuid, availableAt]; null skips the wait-age gate
      */
-    public function evaluate(string $connection, string $canonicalQueue, mixed $depthRaw, mixed $recent, int $now): ?Issue
+    public function evaluate(string $connection, string $canonicalQueue, mixed $depthRaw, mixed $recent, int $now, ?array $pendingHead = null): ?Issue
     {
         // No live:depth key = snapshot command isn't running; the
         // dashboard-only snapshot_command_dead watchdog covers that.
@@ -69,6 +90,12 @@ final class StalledDetector
         }
 
         $idleSeconds = $this->idleSeconds();
+
+        // The oldest tracked job is younger than the window: the window's
+        // missing pickups predate the work, so nothing has stalled yet.
+        if ($pendingHead !== null && $now - (int) $pendingHead[1] < $idleSeconds) {
+            return null;
+        }
 
         return new Issue(
             rule: self::RULE,
@@ -95,6 +122,23 @@ final class StalledDetector
     public function idleSeconds(): int
     {
         return Config::int('alerts.rules.stalled.idle_seconds', 120);
+    }
+
+    /**
+     * Whether `pending-zset` is written, so the oldest pending job's age
+     * can gate the rule.
+     */
+    public function usesPendingAge(): bool
+    {
+        return Config::bool('pending.enabled', true);
+    }
+
+    /**
+     * Same orphan-excluding lower bound `OldestPendingDetector` uses.
+     */
+    private function pendingRetentionSeconds(): int
+    {
+        return Config::int('pending.ttl_seconds', 86400);
     }
 
     private function severity(): AlertSeverity

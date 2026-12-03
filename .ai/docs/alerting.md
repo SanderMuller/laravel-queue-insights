@@ -7,7 +7,7 @@ This is the AI-facing reference for the alerting subsystem. End-user docs live i
 | Rule | File | Scope | Fires when | Reads |
 |---|---|---|---|---|
 | `depth` | `src/Alerts/Detectors/DepthDetector.php` | per-queue | `live:depth` ≥ a configured threshold (highest matching severity wins) | `live:depth:{c}:{q}` (TTL from `SnapshotCadence::liveTtlSeconds()`, 90 s at the default per-minute cadence) |
-| `stalled` | `src/Alerts/Detectors/StalledDetector.php` | per-queue | depth ≥ `min_depth` AND `ZCOUNT wait:{c}:{q} now-idle_seconds +inf == 0` | `live:depth:{c}:{q}`, `wait:{c}:{q}` zset |
+| `stalled` | `src/Alerts/Detectors/StalledDetector.php` | per-queue | depth ≥ `min_depth` AND `ZCOUNT wait:{c}:{q} now-idle_seconds +inf == 0` AND, when `pending.enabled` and a runnable head exists, head age ≥ `idle_seconds` (no head → no gate) | `live:depth:{c}:{q}`, `wait:{c}:{q}` zset, `pending-zset:{c}:{q}` head (shared with `oldest_pending` in `IssueDetectorBatch`, `pending` flag) |
 | `oldest_pending` | `src/Alerts/Detectors/OldestPendingDetector.php` | per-queue | oldest `available_at <= now` ≥ `seconds` | `pending-zset:{c}:{q}`, `pending:{uuid}` hash |
 | `stuck_inflight` | `src/Alerts/Detectors/StuckInFlightDetector.php` | per-queue | oldest `started_at` ≥ `seconds` | `inflight-zset:{c}:{q}`, `pending:{uuid}` hash |
 | `failure_rate` | `src/Alerts/Detectors/FailureRateDetector.php` | per-class | `failed/(processed+failed) ≥ ratio` AND total ≥ `min_jobs` (current hour bucket only) | `processed:{class}:{YmdH}`, `failed:{class}:{YmdH}` |
@@ -132,6 +132,7 @@ Listener catch paths (`RecordJobQueued/Processing/Processed/Failed`) call `Suppo
 
 ## What NOT to do
 
+- Don't drop the pending-age gate from `stalled`. Without it a burst pushed onto a queue idle longer than `idle_seconds` fires on the first snapshot before any worker picks it up (seen on SQS/Vapor with a 15-minute schedule): the empty pickup window predates the jobs.
 - Don't dedupe `oldest_pending` on the head uuid to quiet an orphan. A real stuck job is one uuid too; rely on the empty-queue hold or tune `cooldown_seconds`.
 - Don't read the cache from the snapshot command. Cooldown decisions need fresh detector output every tick.
 - Don't add a runtime config-mutation surface (admin UI / API to toggle rules). The active-rules panel is **read-only** by design — config is the source of truth, version-controlled, reviewable.

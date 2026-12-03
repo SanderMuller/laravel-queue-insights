@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use SanderMuller\QueueInsights\Alerts\Detectors\OldestPendingDetector;
+use SanderMuller\QueueInsights\Alerts\Detectors\StalledDetector;
 use SanderMuller\QueueInsights\Alerts\Detectors\StuckInFlightDetector;
 use SanderMuller\QueueInsights\Alerts\Issue;
 use SanderMuller\QueueInsights\Alerts\IssueDetector;
@@ -121,6 +122,80 @@ it('does not fire QueueStalled when a worker pickup landed inside the idle windo
 
     Event::assertNotDispatched(QueueStalled::class);
 });
+
+it('does not fire QueueStalled when a burst lands on an idle queue before any job has waited idle_seconds', function (): void {
+    config()->set('queue.connections.sqsq', ['driver' => 'sqs']);
+    config()->set('queue-insights.driver_overrides.sqsq', fn () => quietDriver(5));
+    config()->set('queue-insights.snapshots', [['connection' => 'sqsq', 'queue' => 'work']]);
+    config()->set('queue-insights.pending.enabled', true);
+    config()->set('queue-insights.alerts.rules.depth.thresholds', []);
+    config()->set('queue-insights.alerts.rules.stalled.idle_seconds', 60);
+
+    // Last pickup long before the window; the burst was queued 10 s ago.
+    $now = Date::now()->getTimestamp();
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('wait:sqsq:work'), $now - 3600, 'old-uuid']);
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('pending-zset:sqsq:work'), $now - 10, 'burst-uuid']);
+
+    Event::fake([QueueStalled::class]);
+
+    Artisan::call('queue-insights:snapshot');
+
+    Event::assertNotDispatched(QueueStalled::class);
+});
+
+it('fires QueueStalled once the oldest pending job has waited idle_seconds with no pickup', function (): void {
+    config()->set('queue.connections.sqsq', ['driver' => 'sqs']);
+    config()->set('queue-insights.driver_overrides.sqsq', fn () => quietDriver(5));
+    config()->set('queue-insights.snapshots', [['connection' => 'sqsq', 'queue' => 'work']]);
+    config()->set('queue-insights.pending.enabled', true);
+    config()->set('queue-insights.alerts.rules.depth.thresholds', []);
+    config()->set('queue-insights.alerts.rules.oldest_pending.enabled', false);
+    config()->set('queue-insights.alerts.rules.stalled.idle_seconds', 60);
+
+    $now = Date::now()->getTimestamp();
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('wait:sqsq:work'), $now - 3600, 'old-uuid']);
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('pending-zset:sqsq:work'), $now - 90, 'aged-uuid']);
+
+    Event::fake([QueueStalled::class]);
+
+    Artisan::call('queue-insights:snapshot');
+
+    Event::assertDispatched(QueueStalled::class, fn (QueueStalled $e): bool => $e->queue === 'work' && $e->depth === 5);
+});
+
+it('keeps the depth + pickups check alone when pending tracking is off', function (): void {
+    config()->set('queue.connections.sqsq', ['driver' => 'sqs']);
+    config()->set('queue-insights.driver_overrides.sqsq', fn () => quietDriver(5));
+    config()->set('queue-insights.snapshots', [['connection' => 'sqsq', 'queue' => 'work']]);
+    config()->set('queue-insights.pending.enabled', false);
+    config()->set('queue-insights.alerts.rules.depth.thresholds', []);
+    config()->set('queue-insights.alerts.rules.stalled.idle_seconds', 60);
+
+    // A fresh zset member left over from before tracking was turned off is not read.
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('pending-zset:sqsq:work'), Date::now()->getTimestamp() - 10, 'fresh-uuid']);
+
+    Event::fake([QueueStalled::class]);
+
+    Artisan::call('queue-insights:snapshot');
+
+    Event::assertDispatched(QueueStalled::class);
+});
+
+it('StalledDetector::detect applies the same pending-age gate as the batch path', function (int $pendingAge, bool $fires): void {
+    config()->set('queue-insights.pending.enabled', true);
+    config()->set('queue-insights.alerts.rules.stalled.idle_seconds', 60);
+
+    $now = Date::now()->getTimestamp();
+    Redis::connection('default')->command('set', [KeyPrefix::make('live:depth:sqsq:work'), '5']);
+    Redis::connection('default')->command('zadd', [KeyPrefix::make('pending-zset:sqsq:work'), $now - $pendingAge, 'uuid-1']);
+
+    $issue = resolve(StalledDetector::class)->detect('sqsq', 'work');
+
+    expect($issue !== null)->toBe($fires);
+})->with([
+    'job younger than the window' => [10, false],
+    'job older than the window' => [90, true],
+]);
 
 it('does not fire QueueStalled when depth is below min_depth', function (): void {
     config()->set('queue.connections.sqsq', ['driver' => 'sqs']);

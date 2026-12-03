@@ -58,13 +58,17 @@ final readonly class IssueDetectorBatch
             return [];
         }
 
+        // Not a rule: whether to read the pending-zset head, which stalled's
+        // wait-age gate shares with oldest_pending.
+        $flags['pending'] = $flags['oldest'] || ($flags['stalled'] && $this->stalledDetector->usesPendingAge());
+
         $now = Date::now()->getTimestamp();
         $stalledThreshold = $flags['stalled'] ? $now - $this->stalledDetector->idleSeconds() : 0;
         // Lower bound for the oldest-pending / stuck-inflight zset reads —
         // members older than the pending-retention window are orphans
         // (backing `pending:{uuid}` hash TTL'd out) and must not be picked
         // as the head. See OldestPendingDetector::detect for the rationale.
-        $retentionFloor = ($flags['oldest'] || $flags['stuck'])
+        $retentionFloor = ($flags['pending'] || $flags['stuck'])
             ? $now - $this->oldestPendingDetector->retentionSeconds()
             : 0;
 
@@ -102,7 +106,7 @@ final readonly class IssueDetectorBatch
 
     /**
      * @param  list<array{0: string, 1: string}>  $pairs
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      * @return list<mixed>
      */
     private function runPhase1(RedisConnection $redis, array $pairs, array $flags, int $now, int $stalledThreshold, int $retentionFloor): array
@@ -119,7 +123,7 @@ final readonly class IssueDetectorBatch
                     $client->zcount(KeyPrefix::make("wait:{$c}:{$q}"), (string) $stalledThreshold, '+inf');
                 }
 
-                if ($flags['oldest']) {
+                if ($flags['pending']) {
                     // Lower bound = retention floor — excludes orphaned zset
                     // members whose backing pending hash has TTL'd out.
                     $client->zrangebyscore(
@@ -128,6 +132,9 @@ final readonly class IssueDetectorBatch
                         (string) $now,
                         ['LIMIT' => [0, 1], 'WITHSCORES' => true],
                     );
+                }
+
+                if ($flags['oldest']) {
                     $client->mget($queueCountKeys($c, $q));
                 }
 
@@ -152,7 +159,7 @@ final readonly class IssueDetectorBatch
     }
 
     /**
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      */
     private function stride(array $flags): int
     {
@@ -161,15 +168,12 @@ final readonly class IssueDetectorBatch
             ++$stride;
         }
 
-        foreach (['stalled', 'oldest', 'stuck', 'errored', 'backlog'] as $key) {
+        // `pending` = the pending-zset head; `oldest` = the snapshot's
+        // queue counts read next to it.
+        foreach (['stalled', 'pending', 'oldest', 'stuck', 'errored', 'backlog'] as $key) {
             if ($flags[$key]) {
                 ++$stride;
             }
-        }
-
-        // oldest_pending reads its zset head plus the snapshot's queue counts.
-        if ($flags['oldest']) {
-            ++$stride;
         }
 
         return $stride;
@@ -178,12 +182,13 @@ final readonly class IssueDetectorBatch
     /**
      * @param  list<array{0: string, 1: string}>  $pairs
      * @param  list<mixed>  $phase1
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      * @return array{0: array<int, array{depthRaw: mixed, recent: mixed, oldestHead: ?array{0: string, 1: float|int}, oldestQueueEmpty: bool, stuckHead: ?array{0: string, 1: float|int}, errorRaw: mixed, samples: list<array{0: int, 1: int}>}>, 1: list<array{idx: int, kind: 'oldest'|'stuck', uuid: string}>}
      */
     private function decodePhase1(array $pairs, array $phase1, int $stride, array $flags, int $now): array
     {
-        $oldestThreshold = $flags['oldest'] ? $this->oldestPendingDetector->thresholdSeconds() : 0;
+        // PHP_INT_MAX: the head is read for stalled alone, so no class lookup.
+        $oldestThreshold = $flags['oldest'] ? $this->oldestPendingDetector->thresholdSeconds() : PHP_INT_MAX;
         $stuckThreshold = $flags['stuck'] ? $this->stuckInFlightDetector->thresholdSeconds() : 0;
 
         $perPair = [];
@@ -200,7 +205,7 @@ final readonly class IssueDetectorBatch
 
     /**
      * @param  list<mixed>  $phase1
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      * @return array{depthRaw: mixed, recent: mixed, oldestHead: ?array{0: string, 1: float|int}, oldestQueueEmpty: bool, stuckHead: ?array{0: string, 1: float|int}, errorRaw: mixed, samples: list<array{0: int, 1: int}>}
      */
     private function decodePairSlice(array $phase1, int $offset, array $flags): array
@@ -226,10 +231,14 @@ final readonly class IssueDetectorBatch
             ++$cursor;
         }
 
-        if ($flags['oldest']) {
+        if ($flags['pending']) {
             $state['oldestHead'] = ZsetHead::firstMemberScore($phase1[$offset + $cursor] ?? null);
-            $state['oldestQueueEmpty'] = OldestPendingDetector::queueReportedEmpty($phase1[$offset + $cursor + 1] ?? null);
-            $cursor += 2;
+            ++$cursor;
+        }
+
+        if ($flags['oldest']) {
+            $state['oldestQueueEmpty'] = OldestPendingDetector::queueReportedEmpty($phase1[$offset + $cursor] ?? null);
+            ++$cursor;
         }
 
         if ($flags['stuck']) {
@@ -300,7 +309,7 @@ final readonly class IssueDetectorBatch
      * @param  list<array{0: string, 1: string}>  $pairs
      * @param  array<int, array{depthRaw: mixed, recent: mixed, oldestHead: ?array{0: string, 1: float|int}, oldestQueueEmpty: bool, stuckHead: ?array{0: string, 1: float|int}, errorRaw: mixed, samples: list<array{0: int, 1: int}>}>  $perPair
      * @param  array{oldest: array<int, ?string>, stuck: array<int, ?string>}  $classByPair
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      * @return list<Issue>
      */
     private function buildIssues(array $pairs, array $perPair, array $classByPair, array $flags, int $now): array
@@ -318,7 +327,7 @@ final readonly class IssueDetectorBatch
     /**
      * @param  array{depthRaw: mixed, recent: mixed, oldestHead: ?array{0: string, 1: float|int}, oldestQueueEmpty: bool, stuckHead: ?array{0: string, 1: float|int}, errorRaw: mixed, samples: list<array{0: int, 1: int}>}  $state
      * @param  array{oldest: array<int, ?string>, stuck: array<int, ?string>}  $classByPair
-     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool}  $flags
+     * @param  array{depth: bool, stalled: bool, oldest: bool, stuck: bool, errored: bool, backlog: bool, pending: bool}  $flags
      * @return list<Issue>
      */
     private function evaluatePair(string $c, string $q, array $state, array $classByPair, array $flags, int $now, int $i): array
@@ -331,7 +340,7 @@ final readonly class IssueDetectorBatch
         }
 
         if ($flags['stalled']) {
-            $issues[] = $this->stalledDetector->evaluate($c, $q, $state['depthRaw'], $state['recent'], $now);
+            $issues[] = $this->stalledDetector->evaluate($c, $q, $state['depthRaw'], $state['recent'], $now, $state['oldestHead']);
         }
 
         if ($flags['oldest']) {
