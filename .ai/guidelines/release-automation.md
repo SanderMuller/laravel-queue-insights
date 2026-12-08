@@ -2,7 +2,7 @@
 
 ## CHANGELOG.md is updated automatically — do NOT edit by hand for releases
 
-`CHANGELOG.md` is kept in sync with GitHub releases by `.github/workflows/update-changelog.yml`. When a release is published (not just drafted), the workflow uses `stefanzweifel/changelog-updater-action` to prepend the release body to `CHANGELOG.md` and commits the update back to `main`.
+`CHANGELOG.md` is kept in sync with GitHub releases by `.github/workflows/update-changelog.yml`. When a release is published (not just drafted), the workflow runs `.github/scripts/prepend-changelog.sh` to prepend the release body to `CHANGELOG.md` and commits the update back to `main`.
 
 This means:
 
