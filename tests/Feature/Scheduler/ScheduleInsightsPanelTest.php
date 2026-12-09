@@ -75,6 +75,8 @@ it('renders captured runs in the recent-runs table', function (): void {
 });
 
 it('clearFilters resets every #[Url] field', function (): void {
+    Livewire::withoutLazyLoading();
+
     Livewire::test(ScheduleInsightsPanel::class, [])
         ->set('taskFilter', 'foo')
         ->set('statusFilter', 'failed')

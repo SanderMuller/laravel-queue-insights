@@ -205,7 +205,8 @@ final class PendingJobsReader
                 continue;
             }
 
-            $out[] = $row + [
+            $out[] = [
+                ...$row,
                 'connection' => $candidate['connection'],
                 'queue' => $candidate['queue'],
                 '__sort' => $candidate['__sort'],
