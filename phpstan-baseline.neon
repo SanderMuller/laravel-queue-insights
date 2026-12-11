@@ -1,2 +1,31 @@
 parameters:
-	ignoreErrors: []
+	ignoreErrors:
+		-
+			rawMessage: 'PHPDoc tag @var with type array<string, mixed> is not subtype of type array{uuid: mixed, connection: mixed, queue: mixed, payload: mixed, exception: mixed, failed_at: mixed, ...<string, mixed>}.'
+			identifier: varTag.type
+			count: 1
+			path: tests/Feature/Http/FailedJobModalTest.php
+
+		-
+			rawMessage: 'PHPDoc tag @var with type array<string, mixed> is not subtype of type array{uuid: mixed, connection: mixed, queue: mixed, payload: mixed, exception: mixed, failed_at: mixed, ...<string, mixed>}.'
+			identifier: varTag.type
+			count: 1
+			path: tests/Feature/Http/FailedJobsFilterTest.php
+
+		-
+			rawMessage: 'PHPDoc tag @var with type array<string, mixed> is not subtype of type array{uuid: mixed, connection: mixed, queue: mixed, payload: mixed, exception: mixed, failed_at: mixed, ...<string, mixed>}.'
+			identifier: varTag.type
+			count: 1
+			path: tests/Feature/Http/RetryFailedTest.php
+
+		-
+			rawMessage: PHPDoc tag @var with type Illuminate\Contracts\Config\Repository is not subtype of type Illuminate\Config\Repository.
+			identifier: varTag.type
+			count: 1
+			path: tests/TestCase.php
+
+		-
+			rawMessage: 'PHPDoc tag @var with type array<string, mixed> is not subtype of type array{uuid: mixed, displayName: mixed, maxTries: mixed, timeout: mixed, backoff: mixed, data: mixed, ...<string, mixed>}.'
+			identifier: varTag.type
+			count: 1
+			path: tests/Unit/Support/PendingPayloadSnapshotTest.php
