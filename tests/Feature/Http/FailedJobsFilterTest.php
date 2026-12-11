@@ -45,7 +45,6 @@ function seedFailedFilterRow(array $overrides = []): int
         'attempts' => 1,
     ];
 
-    /** @var array<string, mixed> $row */
     $row = array_merge([
         'uuid' => 'uuid-' . Str::random(8),
         'connection' => 'redis',

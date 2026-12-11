@@ -27,7 +27,6 @@ abstract class TestCase extends Orchestra
      */
     protected function defineEnvironment(mixed $app): void
     {
-        /** @var Repository $config */
         $config = $app->make(Repository::class);
 
         $config->set('app.env', 'testing');

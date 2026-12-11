@@ -30,7 +30,6 @@ afterEach(function (): void {
  */
 function seedFailedJob(array $overrides = []): int
 {
-    /** @var array<string, mixed> $row */
     $row = array_merge([
         'uuid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV',
         'connection' => 'redis',

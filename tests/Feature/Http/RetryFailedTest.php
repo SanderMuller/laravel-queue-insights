@@ -46,7 +46,6 @@ afterEach(function (): void {
  */
 function seedRetryRow(array $overrides = []): array
 {
-    /** @var array<string, mixed> $row */
     $row = array_merge([
         'uuid' => 'uuid-' . Str::random(8),
         'connection' => 'redis',
