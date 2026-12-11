@@ -12,6 +12,9 @@
 # when that one links a compare URL, `## 1.2.0 - <date>` otherwise. An
 # `## [Unreleased](<repo>/compare/1.1.0...HEAD)` heading stays on top, and its
 # compare URL moves on to the new release.
+#
+# Each heading in the release body moves one level down (`## Added` becomes
+# `### Added`), so it sits under the version heading. Code blocks stay as they are.
 
 set -euo pipefail
 
@@ -60,6 +63,11 @@ fi
 
 body="${RELEASE_BODY//$'\r'/}"
 body="${body%"${body##*[![:space:]]}"}"
+body="$(printf '%s\n' "$body" | awk '
+    /^[[:space:]]*(```|~~~)/ { fence = ! fence }
+    ! fence && /^#+ / && ! /^###### / { $0 = "#" $0 }
+    { print }
+')"
 
 entry="$(mktemp)"
 trap 'rm -f "$entry" "$changelog.tmp"' EXIT
