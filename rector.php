@@ -3,10 +3,11 @@
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\Carbon\Rector\FuncCall\DateFuncCallToCarbonRector;
 use Rector\CodeQuality\Rector\ClassMethod\InlineArrayReturnAssignRector;
+use Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector;
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
-use Rector\Php81\Rector\FuncCall\NullToStrictStringFuncCallArgRector;
+use Rector\Php80\Rector\Ternary\TernaryToNullsafeCoalesceRector;
 use Rector\Privatization\Rector\ClassMethod\PrivatizeFinalClassMethodRector;
 use Rector\TypeDeclaration\Rector\ArrowFunction\AddArrowFunctionReturnTypeRector;
 use RectorLaravel\Rector\ArrayDimFetch\EnvVariableToEnvHelperRector;
@@ -18,7 +19,7 @@ return RectorConfig::configure()
     ->withCache(
         cacheDirectory: './.cache/rector',
         cacheClass: FileCacheStorage::class,
-        containerCacheDirectory: './.cache/rectorContainer',
+        containerCacheDirectory: './.cache/phpstan',
     )
     ->withPaths([
         __DIR__ . '/src',
@@ -31,8 +32,6 @@ return RectorConfig::configure()
         typeDeclarations: true,
         typeDeclarationDocblocks: true,
         privatization: true,
-        instanceOf: true,
-        earlyReturn: true,
         carbon: true,
         rectorPreset: true,
         phpunitCodeQuality: true,
@@ -55,12 +54,13 @@ return RectorConfig::configure()
     ])
     ->withSkip([
         DateFuncCallToCarbonRector::class,
-        NullToStrictStringFuncCallArgRector::class,
         AddArrowFunctionReturnTypeRector::class,
         InlineArrayReturnAssignRector::class,
         PrivatizeFinalClassMethodRector::class,
         RemoveUselessParamTagRector::class,
         RemoveUselessReturnTagRector::class,
+        ExplicitNullableObjectInstanceRector::class,
+        TernaryToNullsafeCoalesceRector::class,
         // tests/Fixtures/StubWorker.php is a standalone PHP script that
         // runs as `php StubWorker.php` (no composer autoload) so it
         // cannot reach `Illuminate\Support\Sleep`. Native `sleep()` is
