@@ -13,7 +13,6 @@ function fakePayload(array $overrides = []): array
 {
     $cmd = 'O:11:"App\\Jobs\\X":1:{s:5:"email";s:13:"a@example.com";}';
 
-    /** @var array<string, mixed> */
     return array_replace([
         'uuid' => 'fake-uuid',
         'displayName' => 'App\\Jobs\\X',
