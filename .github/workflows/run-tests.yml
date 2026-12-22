@@ -75,6 +75,11 @@ jobs:
           # this pin covers the v3-latest leg (operators on Livewire 3.7+
           # who haven't upgraded to v4 yet).
           - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-stable, redis-client: predis,   livewire-pin: '^3.0' }
+          # Newer PHP versions the `^8.4` constraint admits, one driver each.
+          # PHP 8.6 runs on Laravel 13 only: Pest 4 needs a ParaTest release that stops at
+          # PHP 8.5, and Pest 5 cannot install next to testbench 10.
+          - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-stable, redis-client: phpredis, livewire-pin: '' }
+          - { php: '8.6', laravel: '13.*', testbench: '11.*', stability: prefer-stable, redis-client: phpredis, livewire-pin: '' }
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.redis-client }}${{ matrix.livewire-pin && format(' - LW{0}', matrix.livewire-pin) || '' }}
 

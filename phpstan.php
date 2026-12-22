@@ -11,7 +11,7 @@ return Preset::package()
         // Analyse against the whole supported PHP range (composer.json: php ^8.4).
         'phpVersion' => [
             'min' => 80400,
-            'max' => 80500,
+            'max' => 80600,
         ],
         'type_perfect' => [
             'narrow_param' => false,
