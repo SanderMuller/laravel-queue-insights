@@ -41,24 +41,11 @@ return Preset::package()
     // TestCall higher-order API, and Livewire component + test-response
     // methods. (Pest closure `$this` itself is resolved by peststan.)
     ->withIgnoredError(identifier: 'method.notFound', paths: ['tests/'], reportUnmatched: false)
-    // Package `@internal` classes legitimately have unit tests. Scope
-    // these suppressions to the specific test files so the rest of the
-    // test tree still enforces the @internal boundary.
-    ->withIgnoredError(identifier: 'staticMethod.internalClass', paths: ['tests/Feature/Cluster/', 'tests/Unit/Alerts/', 'tests/Unit/Dashboard/', 'tests/Unit/QueueAggregatesTest.php', 'tests/Unit/Prometheus/', 'tests/Unit/Scheduler/', 'tests/Unit/Support/SentryExceptionEventRegistryTest.php', 'tests/Feature/Scheduler/SentryHookInstallTest.php', 'tests/Pest.php'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'return.internalClass', paths: ['tests/Unit/Alerts/', 'tests/Unit/Dashboard/', 'tests/Unit/QueueAggregatesTest.php', 'tests/Feature/AlertingNotificationsTest.php', 'tests/Feature/AlertingSchedulerTest.php', 'tests/Unit/Prometheus/', 'tests/Feature/Prometheus/'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'new.internalClass', paths: ['tests/Feature/Cluster/', 'tests/Feature/Support/RedisBatchTest.php', 'tests/Unit/Alerts/', 'tests/Unit/Dashboard/', 'tests/Unit/QueueAggregatesTest.php', 'tests/Feature/AlertingNotificationsTest.php', 'tests/Feature/AlertingSchedulerTest.php', 'tests/Unit/Prometheus/', 'tests/Feature/Prometheus/'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'property.internalClass', paths: ['tests/Feature/AlertingNotificationsTest.php', 'tests/Feature/AlertingDetectorsTest.php', 'tests/Feature/AlertingClassDetectorsTest.php', 'tests/Feature/AlertingBacklogGrowingTest.php', 'tests/Feature/AlertingSchedulerTest.php', 'tests/Feature/AlertingTest.php', 'tests/Feature/Alerts/', 'tests/Feature/Http/AlertsDashboardTest.php', 'tests/Unit/Alerts/', 'tests/Unit/Dashboard/', 'tests/Unit/Prometheus/', 'tests/Feature/Prometheus/'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'classConstant.internalEnum', paths: ['tests/Unit/Dashboard/'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'parameter.internalClass', paths: ['tests/Feature/AlertingClassDetectorsTest.php', 'tests/Feature/AlertingDetectorsTest.php', 'tests/Feature/AlertingNotificationsTest.php', 'tests/Feature/Prometheus/'], reportUnmatched: false)
-    // PHPUnit's AssertionFailedError / ExpectationFailedException are marked @internal
-    // but legitimately referenced from tests when asserting on assertion failures
-    ->withIgnoredError(identifier: 'classConstant.internalClass', paths: ['tests/'], reportUnmatched: false)
     // Pest higher-order expectations and test helpers return mixed
     ->withIgnoredError(identifier: 'method.nonObject', paths: ['tests/'], reportUnmatched: false)
     ->withIgnoredError(identifier: 'staticMethod.dynamicCall', paths: ['tests/'], reportUnmatched: false)
     ->withIgnoredError(identifier: 'offsetAccess.nonOffsetAccessible', paths: ['tests/'], reportUnmatched: false)
     ->withIgnoredError(identifier: 'property.nonObject', paths: ['tests/'], reportUnmatched: false)
-    ->withIgnoredError(identifier: 'property.notFound', paths: ['tests/'], reportUnmatched: false)
     // tests/Feature/QueueInsightsWorkSignalTest.php must use
     // `proc_open` + `posix_kill` to launch the supervisor as its
     // own subprocess and forward SIGTERM. The spec

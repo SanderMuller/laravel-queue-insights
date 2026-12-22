@@ -53,7 +53,7 @@
         "rector/rector": "^2.9",
         "sandermuller/boost-skills": "^2.27.0",
         "sandermuller/package-boost-laravel": "^1.0",
-        "sandermuller/phpstan-preset": "^2.4",
+        "sandermuller/phpstan-preset": "^2.4.1",
         "sentry/sentry": "^4.23",
         "symplify/phpstan-rules": "^14.19",
         "tomasvotruba/cognitive-complexity": "~1.2.0"
