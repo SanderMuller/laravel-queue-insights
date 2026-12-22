@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- PHP 8.3+
+- PHP 8.4+
 - Laravel 11, 12, or 13
 - Redis (for insights storage)
 - `livewire/livewire` 3 or 4 (only if you use the bundled dashboard route).
