@@ -48,19 +48,15 @@
         "pestphp/pest": "^3.0||^4.0",
         "pestphp/pest-plugin-arch": "^3.0||^4.0",
         "pestphp/pest-plugin-laravel": "^3.0||^4.0",
-        "phpstan/extension-installer": "^1.4.3",
-        "phpstan/phpstan-deprecation-rules": "^2.0.4",
         "phpstan/phpstan-phpunit": "^2.0.16",
-        "phpstan/phpstan-strict-rules": "^2.0.10",
         "predis/predis": "^2.2 || ^3.0",
         "rector/rector": "^2.9",
         "sandermuller/boost-skills": "^2.27.0",
         "sandermuller/package-boost-laravel": "^1.0",
+        "sandermuller/phpstan-preset": "^2.4",
         "sentry/sentry": "^4.23",
-        "spaze/phpstan-disallowed-calls": "^4.10",
         "symplify/phpstan-rules": "^14.19",
-        "tomasvotruba/cognitive-complexity": "~1.2.0",
-        "tomasvotruba/type-coverage": "^2.1"
+        "tomasvotruba/cognitive-complexity": "~1.2.0"
     },
     "suggest": {
         "aws/aws-sdk-php": "Required only when snapshotting SQS queues (mirrors illuminate/queue's own suggest).",
