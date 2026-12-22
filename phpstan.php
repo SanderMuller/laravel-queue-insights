@@ -3,11 +3,22 @@
 use SanderMuller\PhpstanPreset\Preset;
 
 return Preset::package()
-    ->withPaths(['src', 'tests'])
+    ->withPaths([
+        'src',
+        'tests',
+    ])
     ->withParameters([
         // Analyse against the whole supported PHP range (composer.json: php ^8.4).
-        'phpVersion' => ['min' => 80400, 'max' => 80500],
-        'type_perfect' => ['narrow_param' => false, 'no_param_type_removal' => true, 'no_isset_on_object' => true, 'no_empty_on_object' => true],
+        'phpVersion' => [
+            'min' => 80400,
+            'max' => 80500,
+        ],
+        'type_perfect' => [
+            'narrow_param' => false,
+            'no_param_type_removal' => true,
+            'no_isset_on_object' => true,
+            'no_empty_on_object' => true,
+        ],
     ])
     // Larastan ≥ 3.15 resolves `Redis::connection()` to the client the
     // dev install's config names (phpredis). The package also supports
