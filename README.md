@@ -28,7 +28,7 @@ composer require sandermuller/laravel-queue-insights
 php artisan vendor:publish --tag=queue-insights-config
 ```
 
-Requires PHP 8.3+, Laravel 11/12/13, Redis, and `livewire/livewire` 3 or 4 if you use the bundled
+Requires PHP 8.4+, Laravel 11/12/13, Redis, and `livewire/livewire` 3 or 4 if you use the bundled
 dashboard route. The service provider auto-discovers. See
 [Installation](https://sandermuller.github.io/laravel-queue-insights/installation) for the full
 requirements and the environment knobs, and

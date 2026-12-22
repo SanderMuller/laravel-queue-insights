@@ -48,8 +48,8 @@ jobs:
           # constraint floor. Bumped from L11 to L12 because dev-only
           # `laravel/pao ^1.0` requires L12+. Package code itself still
           # supports L11 per `illuminate/* ^11||^12||^13` in composer.json.
-          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-lowest, redis-client: predis,   livewire-pin: '' }
-          - { php: '8.3', laravel: '12.*', testbench: '10.*', stability: prefer-lowest, redis-client: phpredis, livewire-pin: '' }
+          - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-lowest, redis-client: predis,   livewire-pin: '' }
+          - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-lowest, redis-client: phpredis, livewire-pin: '' }
 
           # Ceiling — highest supported combo. Both drivers, same reason.
           - { php: '8.4', laravel: '13.*', testbench: '11.*', stability: prefer-stable, redis-client: predis,   livewire-pin: '' }
@@ -59,10 +59,6 @@ jobs:
           # current-production combo.
           - { php: '8.4', laravel: '12.*', testbench: '10.*', stability: prefer-stable, redis-client: predis,   livewire-pin: '' }
 
-          # PHP-axis sanity: PHP 8.3 against the highest Laravel +
-          # prefer-stable — catches PHP-version-only regressions that the
-          # floor cell (which is also prefer-lowest) would mask.
-          - { php: '8.3', laravel: '13.*', testbench: '11.*', stability: prefer-stable, redis-client: predis,   livewire-pin: '' }
 
           # Stability-axis sanity: prefer-lowest at the ceiling — catches
           # version-range mismatches the prefer-stable cells miss
