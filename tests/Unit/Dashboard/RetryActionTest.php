@@ -66,7 +66,7 @@ it('consumeRateLimit returns RateLimited outcome after 30 attempts and does not 
     $actor = retryActor();
 
     for ($i = 0; $i < 30; ++$i) {
-        RateLimiterFacade::hit($actor->rateLimitKey, 60);
+        RateLimiterFacade::increment($actor->rateLimitKey, 60);
     }
 
     $outcome = $action->consumeRateLimit($actor);
@@ -81,7 +81,7 @@ it('single returns RateLimited without calling Artisan when budget is exhausted'
     $actor = retryActor();
 
     for ($i = 0; $i < 30; ++$i) {
-        RateLimiterFacade::hit($actor->rateLimitKey, 60);
+        RateLimiterFacade::increment($actor->rateLimitKey, 60);
     }
 
     $outcome = $action->single('uuid-x', $actor, auditContext());
@@ -181,7 +181,7 @@ it('uses the actor rateLimitKey verbatim — no hidden Auth-derived key inside t
     $opaqueKey = 'qi.retry:opaque-' . bin2hex(random_bytes(4));
 
     for ($i = 0; $i < 30; ++$i) {
-        RateLimiterFacade::hit($opaqueKey, 60);
+        RateLimiterFacade::increment($opaqueKey, 60);
     }
 
     $outcome = $action->single('uuid-x', retryActor($opaqueKey, null), auditContext());

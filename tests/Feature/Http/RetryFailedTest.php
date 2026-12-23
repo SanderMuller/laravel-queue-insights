@@ -87,7 +87,7 @@ it('retryFailed denies when the gate rejects (no Artisan call)', function (): vo
 it('retryFailed flashes the rate-limit error after 30 attempts/min', function (): void {
     $key = 'qi.retry:guest:127.0.0.1';
     for ($i = 0; $i < 30; ++$i) {
-        RateLimiter::hit($key, 60);
+        RateLimiter::increment($key, 60);
     }
 
     Livewire::test(QueueInsightsDashboard::class)
@@ -279,7 +279,7 @@ it('rate-limit short-circuits BEFORE the collector runs on bulk retry (anti-DoS 
 
     $key = 'qi.retry:guest:127.0.0.1';
     for ($i = 0; $i < 30; ++$i) {
-        RateLimiter::hit($key, 60);
+        RateLimiter::increment($key, 60);
     }
 
     Livewire::test(QueueInsightsDashboard::class)
