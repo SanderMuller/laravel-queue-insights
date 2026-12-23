@@ -7,7 +7,7 @@
     "require": {
         "php": "^8.4",
         "laravel/framework": "^13.0",
-        "livewire/livewire": "^3.0",
+        "livewire/livewire": "^4.4",
         "predis/predis": "^3.7.1",
         "sandermuller/laravel-queue-insights": "@dev"
     },
