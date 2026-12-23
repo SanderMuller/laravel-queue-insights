@@ -43,7 +43,7 @@ final readonly class RetryAction
             return new RetryOutcome(RetryStatus::RateLimited, self::RATE_LIMIT_MESSAGE);
         }
 
-        $this->limiter->hit($actor->rateLimitKey, self::RATE_LIMIT_DECAY_SECONDS);
+        $this->limiter->increment($actor->rateLimitKey, self::RATE_LIMIT_DECAY_SECONDS);
 
         return null;
     }
