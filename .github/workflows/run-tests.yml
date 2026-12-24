@@ -4,7 +4,10 @@ permissions:
   contents: read
 
 on:
+  # Pull requests run on `pull_request`. A push to any branch would run them twice.
   push:
+    branches:
+      - main
     paths:
       - '**.php'
       - '.github/workflows/run-tests.yml'
@@ -28,7 +31,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # An action update changes only `uses:` lines, so it does not need every matrix job. Any
+  # other change, or a failed lookup, runs the full matrix.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+
+    steps:
+      - name: Check whether only action versions changed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ github.event_name == 'pull_request' && format('pulls/{0}/files', github.event.number) || format('compare/{0}...{1}', github.event.before, github.sha) }}
+        run: |
+          full=true
+          if other=$(gh api --paginate "repos/$GITHUB_REPOSITORY/$CHANGES" --jq '
+            (if type == "array" then . else .files end)[]
+            | if (.filename | startswith(".github/")) and .patch then .patch else "+\(.filename)" end
+            | split("\n")[]
+            | select(test("^[+-]") and (test("^[+-] *(- )?uses: ") | not))
+          ') && [ -z "$other" ]; then
+            full=false
+          fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -83,14 +117,14 @@ jobs:
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.redis-client }}${{ matrix.livewire-pin && format(' - LW{0}', matrix.livewire-pin) || '' }}
 
-    services:
+    services: &services
       redis:
         image: redis:7-alpine
         ports:
           - 6379:6379
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 5
 
-    steps:
+    steps: &test-steps
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,6 +181,24 @@ jobs:
           QI_REDIS_CLIENT: ${{ matrix.redis-client }}
         run: vendor/bin/pest --ci
 
+  # Only action versions changed: test them on one combination.
+  test-action-update:
+    needs: scope
+    if: needs.scope.outputs.full != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - { php: '8.5', laravel: '13.*', testbench: '11.*', stability: prefer-stable, redis-client: phpredis, livewire-pin: '' }
+
+    # A skipped job shows its name without the matrix values, so this name has none.
+    name: Action update
+
+    services: *services
+
+    steps: *test-steps
+
   # Dedicated Redis Cluster lane. The package issues multi-key Lua scripts +
   # pipelines that Redis Cluster rejects with CROSSSLOT unless every key
   # hashes to one slot — `redis_cluster` hash-tag pinning + the
@@ -156,6 +208,8 @@ jobs:
   # one service container. Both drivers, since the cluster connection class
   # and the RedisEval / RedisPipeline branches diverge between them.
   test-cluster:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
